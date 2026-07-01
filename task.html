@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Tasks</title>
+    
+        <style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: system-ui, sans-serif;
+        background: #f4f6f8;
+        min-height: 100vh;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 40px 20px;
+    }
+
+    h3 {
+        color: #1f2937;
+        margin-bottom: 15px;
+        margin-top: 20px;
+    }
+
+    #logout {
+        background: #ef4444;
+        color: white;
+        padding: 10px 16px;
+        font-weight: 600;
+        margin-bottom: 25px;
+    }
+
+    #logout:hover {
+        background: #dc2626;
+    }
+
+    #addTaskForm {
+        background: white;
+        padding: 20px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 30px;
+    }
+
+    #addTaskForm label {
+        font-weight: 500;
+        color: #374151;
+    }
+
+    #task {
+        flex: 1;
+        padding: 12px;
+        font-size: 14px;
+    }
+
+    #task:focus {
+        border-color: #2563eb;
+    }
+
+    #addTaskForm button {
+        background: #2563eb;
+        color: white;
+        padding: 12px 18px;
+        font-weight: 600;
+    }
+
+    #addTaskForm button:hover {
+        background: #1d4ed8;
+    }
+
+    #task-container {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    #task-container li {
+        background: white;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        
+    }
+
+    #task-container li span {
+        flex: 1;
+        font-size: 15px;
+        color: #1f2937;
+        word-break: break-word;
+        font-size: 20px;
+    }
+
+    #task-container li button {
+        padding: 8px 12px;
+        
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    #task-container li button:first-of-type {
+        background: #22c55e;
+        color: white;
+    }
+
+    #task-container li button:first-of-type:hover {
+        background: #16a34a;
+    }
+
+    #task-container li button:last-of-type {
+        background: #ef4444;
+        color: white;
+    }
+
+    #task-container li button:last-of-type:hover {
+        background: #dc2626;
+    }
+
+    #textView {
+        margin-top: 20px;
+        text-align: center;
+        color: #dc2626;
+        font-weight: 500;
+    }
+
+    
+    </style>
+</head>
+<body>
+    <h3 id="user-heading"></h3>
+    <button id="logout" type="logout">Logout</button>
+    <form id="addTaskForm">
+        <label for="task">Add Your Task</label>
+        <input type="text" id="task" name="task" required>
+        <button type="submit">Submit</button>
+    </form>
+
+    <h3>My Tasks</h3>
+    <ul id="task-container"></ul>
+
+    <p id="textView"></p>
+</body>
+<script>
+    const taskInput = document.getElementById("task");
+    const taskContainer = document.getElementById("task-container");
+    const username = localStorage.getItem("username");
+    const session_id = localStorage.getItem("session-id");
+    const text = document.getElementById("textView");
+
+// task render
+    function renderTask(task) {
+        const userNameHeading = document.getElementById("user-heading");
+        userNameHeading.textContent = `Hello, ${username}`;
+        const li = document.createElement("li");
+        // .dataset is a property that allows us to identify the li element with the task id (data-id property)
+        li.dataset.id = task.id;
+
+        const span = document.createElement("span");
+        span.textContent = task.message;
+        if (task.marked === 1) {
+            span.style.textDecoration = "line-through";
+            span.style.color = "green";
+        }
+
+        const markBtn = document.createElement("button");
+        if(task.marked === 1){
+            markBtn.textContent = "Unmark";
+        } else {
+            markBtn.textContent = "Mark Complete";
+        }
+        markBtn.style.marginLeft = "10px";
+        markBtn.addEventListener("click", () => toggleMark(task.id, markBtn, span));
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "Delete";
+        deleteBtn.style.marginLeft = "10px";
+        deleteBtn.addEventListener("click", () => deleteTask(task.id, li));
+
+        li.appendChild(span);
+        li.appendChild(markBtn);
+        li.appendChild(deleteBtn);
+        taskContainer.appendChild(li);
+    }
+// all tasks get api
+    async function loadTasks() {
+        try {
+            const url = new URL("http://localhost:8080/getAllTask");
+            url.searchParams.append("username", username);
+            url.searchParams.append("session-id", session_id);
+            // We use Math.floor(Date.now() / 1000) in JavaScript to convert the current time from milliseconds into standard Unix timestamps measured in whole seconds
+            url.searchParams.append("timestamp", Math.floor(Date.now() / 1000));
+            const response = await fetch(url);
+            const tasks = await response.json();
+            if(response.status == 404 || response.status == 401){
+                text.textContent = tasks.error;
+                text.style.color = "red";
+                 if(response.status == 401){
+                        alert("Session Expired")
+                        window.location.replace("http://localhost:8080/")
+                    }
+            }
+            else if(!response.ok){
+                text.textContent = "Something went wrong"
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            else{
+                taskContainer.innerHTML = "";
+                tasks.forEach(renderTask);
+            }
+        } catch (error) {
+            console.error(error)
+        }
+    }
+
+    
+// add task api
+    document.getElementById("addTaskForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const taskText = taskInput.value.trim();
+        if (!taskText) return;
+        try {
+            const response = await fetch("http://localhost:8080/add-task", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, session_id, timestamp: Math.floor(Date.now() / 1000), text: taskText })
+            });
+
+            const result = await response.json();
+            
+            if(response.status == 404 || response.status == 400 || response.status == 401){
+                text.textContent=result.error
+                text.style.color = "red";
+                    if(response.status == 401){
+                        alert("Session Expired")
+                        window.location.replace("http://localhost:8080/")
+                    }
+            }
+            else if(!response.ok){
+                text.textContent = "Something went wrong"
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            else{
+                renderTask(result);       
+                taskInput.value = "";
+            }           
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    });
+    
+    document.getElementById("logout").addEventListener("click", async (e) => {
+         try {
+            const response = await fetch("http://localhost:8080/logout", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({username})
+            });
+            const result = await response.json();
+            if(response.status == 400){
+                text.textContent = result.error
+                text.style.color = "red";
+            
+            }
+            else if(!response.ok){
+                text.textContent = "Something went wrong"
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            else{
+                localStorage.removeItem("username")
+                localStorage.removeItem("session-id")
+            }            
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        
+        url = "http://localhost:8080/"
+        window.location.replace(url);
+    });
+    
+    // delete task api
+    async function deleteTask(id, li) {
+        try {
+            const response = await fetch("http://localhost:8080/delete-task", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, session_id,timestamp:Math.floor(Date.now() / 1000), id })
+            });
+            const result = await response.json();
+            if(response.status == 404 || response.status == 401){
+                text.textContent = result.error
+                text.textContent=result.error
+                text.style.color = "red";
+                    if(response.status == 401){
+                        alert("Session Expired")
+                        window.location.replace("http://localhost:8080/")
+                    }
+            }
+            else if(!response.ok){
+                text.textContent = "Something went wrong"
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            else{
+                taskContainer.removeChild(li);
+            }            
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        
+    }
+
+// mark/unmark task api
+    async function toggleMark(id, btn, span) {
+            try {
+                const response = await fetch("http://localhost:8080/mark-task", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, session_id, timestamp: Math.floor(Date.now() / 1000), id })
+                });
+                const result = await response.json();
+                if(response.status == 404 || response.status == 401){
+                    text.textContent = result.error;
+                    text.style.color = "red";
+                        if(response.status == 401){
+                        alert("Session Expired")
+                        window.location.replace("http://localhost:8080/")
+                    }
+                }
+                else if(!response.ok){
+                    text.textContent = "Something went wrong"
+                    throw new Error(`HTTP error! Status: ${response.status}`); 
+                }
+                else{
+                    const flag = span.style.textDecoration !== "line-through";
+                    if (flag){
+                        span.style.textDecoration = "line-through";
+                        span.style.color = "green";
+                        btn.textContent = "Unmark";
+                    } else {
+                        span.style.textDecoration = "";
+                        span.style.color = "";
+                        btn.textContent = "Mark Complete";
+                    }
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+            
+        }
+// Loads the tasks when the page is loaded 
+    window.addEventListener("DOMContentLoaded", loadTasks);
+</script>
+</body>
+</html>

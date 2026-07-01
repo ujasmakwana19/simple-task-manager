@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Manager - Register</title>
+
+    <style>
+                 * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, sans-serif;
+            background: #f4f6f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 400px;
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 25px;
+            color: #1f2937;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-bottom: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        input {
+            padding: 12px;
+            font-size: 14px;
+        }
+
+        
+
+        button {
+            padding: 12px;
+            background: #2563eb;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        #textToShow {
+            margin-top: 20px;
+            text-align: center;
+            color: #4b5563;
+            font-size: 14px;
+        }
+
+        #textToShow a {
+            display: inline-block;
+            margin-top: 10px;
+            color: #2563eb;
+            text-decoration: none;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Register</h1>
+
+        <form id="registerUser">
+            <div class="field">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" required>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+
+            <button type="submit">Register</button>
+        </form>
+
+        <p id="textToShow"></p>
+    </div>  
+
+</body>
+<script>
+    const form = document.getElementById('registerUser');
+
+    form.addEventListener('submit', async function(event) {
+    event.preventDefault(); 
+
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    console.log(data)
+
+    try {
+        const response = await fetch('http://localhost:8080/create-user', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(data) 
+        });
+        localStorage.setItem("username",data.username)
+        const result = await response.json();
+        const textView = document.getElementById("textToShow");
+        const linkToLogin = document.createElement("a");
+        const url = "http://localhost:8080/";
+        linkToLogin.href = url;
+        linkToLogin.textContent = "Login Click here.."
+        
+
+        if(response.status == 400){
+            textView.textContent = result.error;
+        }
+        else if(response.status == 200){
+            textView.textContent = "User Created Successfully, Login to manage tasks"
+        }
+        else if (!response.ok) {  
+            throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+        textView.appendChild(linkToLogin)
+    } catch (error) {
+        console.error('Error:', error);
+    }
+    });
+    
+</script>
+</html>
